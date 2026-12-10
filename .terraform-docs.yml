@@ -22,7 +22,12 @@ settings:
   hide-empty: false
   html: true
   indent: 3
-  lockfile: true
+  # The Providers table shows the version constraint from versions.tf, the
+  # module's interface, not the version in .terraform.lock.hcl: callers use
+  # their own lock file. Reading the lock file made every Dependabot provider
+  # bump fail the CI docs check, and the gitignored lock files in modules/*
+  # made local and CI output differ.
+  lockfile: false
   read-comments: true
   required: true
   sensitive: true
