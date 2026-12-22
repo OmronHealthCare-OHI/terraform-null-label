@@ -55,6 +55,13 @@ jobs:
             echo "::error::$TAG is not a published full release (any more), so it takes over no tag."
             exit 1
           fi
+          # The same goes for the commit: the version may have been deleted and
+          # published again on another one. ^{} is the commit of an annotated tag.
+          released=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" | tail -n 1 | cut -f 1)
+          if [[ $released != "$SHA" ]]; then
+            echo "::error::$TAG now points at ${released:-no commit}, not at $SHA, so this run moves no tag."
+            exit 1
+          fi
           versions=$(grep -E "$semver" <<<"$published" | sort -V)
 
           refs=()

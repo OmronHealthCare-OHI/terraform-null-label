@@ -5,9 +5,9 @@ name: Release
 on:
   release:
     types:
-      # A full release was published, or a pre-release became one. `published`
-      # misses the second, and also fires for a pre-release, which must never
-      # move a tag that consumers pin.
+      # A full release was published, or a pre-release became one. Not
+      # `published`: that also fires for a pre-release, and consumers pin @1,
+      # so a release candidate must never move 1, 1.x or latest.
       - released
 
 # Promotions queue rather than cancel: a cancelled run leaves the tags it
@@ -44,5 +44,5 @@ jobs:
       contents: write # to push the moving major/minor/latest tags
     with:
       tag: ${{ github.event.release.tag_name }}
-      # The commit the tag pointed at when this event fired.
+      # The commit the tag pointed at when the release was published.
       sha: ${{ github.sha }}
