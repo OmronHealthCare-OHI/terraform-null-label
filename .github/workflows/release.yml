@@ -1,24 +1,48 @@
 name: Release
+# A release runs the workflows of its own commit. A fix branched from 1.1.0 or
+# older therefore needs release.yml and promote-release.yml from main first, or
+# it takes over tags that newer versions hold.
 on:
   release:
     types:
-      - published
+      # A full release was published, or a pre-release became one. Not
+      # `published`: that also fires for a pre-release, and consumers pin @1,
+      # so a release candidate must never move 1, 1.x or latest.
+      - released
 
+# Promotions queue rather than cancel: a cancelled run leaves the tags it
+# should have moved behind. GitHub keeps only the newest *pending* run per
+# group, so a third release published while one runs and one waits still
+# replaces the waiting one. Re-run that one: it only moves what it should.
 concurrency:
   group: ci-release
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+# A called workflow cannot hold more than the caller grants, so each job below
+# passes down exactly what the workflow it calls needs.
+permissions: {}
 
 jobs:
   validate:
     uses: ./.github/workflows/validate.yml
+    permissions:
+      contents: read # to check out the code
+      issues: read # the rest is for publishing the test results
+      checks: write
+      pull-requests: write
     with:
-      ref: ${{ github.event.release.tag_name }}
+      # The commit promote_release moves the tags to, not the tag's name, which
+      # can be moved in between.
+      ref: ${{ github.sha }}
     secrets:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   promote_release:
     needs: validate
     uses: ./.github/workflows/promote-release.yml
+    permissions:
+      contents: write # to push the moving major/minor/latest tags
     with:
-      type: latest
-      ref: ${{ github.event.release.tag_name }}
+      tag: ${{ github.event.release.tag_name }}
+      # The commit the tag pointed at when the release was published.
+      sha: ${{ github.sha }}
