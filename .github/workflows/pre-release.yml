@@ -22,7 +22,7 @@ jobs:
     steps:
       - name: Draft Release
         id: draft-release
-        uses: release-drafter/release-drafter@v7
+        uses: release-drafter/release-drafter@v8
         with:
           publish: false
         env:
