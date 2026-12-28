@@ -73,6 +73,18 @@ inherited via `context`) because some services impose tighter limits.
 
 ## Usage
 
+Every release since 1.1.1 is published to our private Terraform registry. To
+download it from there, Terraform needs
+[a login](https://github.com/OmronHealthCare-OHI/terraform-credentials-registry#readme):
+
+```hcl
+source  = "registry.connectstudios.com/omron/label/null"
+version = "~> 1.1"
+```
+
+Without that login, take it from GitHub:
+`github.com/OmronHealthCare-OHI/terraform-null-label?ref=1.1.1`.
+
 ```hcl
 # Root label for the mobile backend in the cnct (Connect) namespace, uk / prd.
 module "label" {

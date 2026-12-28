@@ -1,7 +1,8 @@
 name: Release
 # A release runs the workflows of its own commit. A fix branched from 1.1.0 or
 # older therefore needs release.yml and promote-release.yml from main first, or
-# it takes over tags that newer versions hold.
+# it takes over tags that newer versions hold, and isn't published to the
+# registry.
 on:
   release:
     types:
@@ -13,7 +14,8 @@ on:
 # Promotions queue rather than cancel: a cancelled run leaves the tags it
 # should have moved behind. GitHub keeps only the newest *pending* run per
 # group, so a third release published while one runs and one waits still
-# replaces the waiting one. Re-run that one: it only moves what it should.
+# replaces the waiting one. Re-run that one: it only moves what it should, and
+# publishes its own version.
 concurrency:
   group: ci-release
   cancel-in-progress: false
@@ -46,3 +48,20 @@ jobs:
       tag: ${{ github.event.release.tag_name }}
       # The commit the tag pointed at when the release was published.
       sha: ${{ github.sha }}
+
+  # A published version can never be changed or removed, so only validated code
+  # gets there. Running this again is safe: the registry accepts the same
+  # content once more, and refuses anything else.
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # to check out the code
+      id-token: write # to log in to the registry
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      # The version is the release's tag.
+      - uses: OmronHealthCare-OHI/terraform-credentials-registry/publish@1
