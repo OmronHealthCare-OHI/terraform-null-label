@@ -151,3 +151,54 @@ jobs:
           output_format: cli
           output_file_path: console
           config_file: .checkov-config.yml
+
+  # The docs check, like Checkov, does not depend on the Terraform version, so
+  # it runs once in its own job rather than on every matrix leg.
+  terraform-docs:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read # for actions/checkout to fetch code
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.GH_TOKEN }}
+
+      # The BEGIN_TF_DOCS block is the module's interface, so CI checks it
+      # rather than trusting the hook. It checks what the block says, not how
+      # it is laid out: terraform-docs releases often, and its versions differ
+      # in layout (0.25 writes `| ---- |` separator rows where 0.20 wrote
+      # `|------|`). So CI runs the latest release, and any version at or above
+      # .terraform-docs.yml's floor can write the block locally. A release that
+      # changes the content itself (a new column, say) still fails here, once,
+      # until the block is regenerated.
+      - name: Setup terraform-docs
+        uses: jaxxstorm/action-install-gh-release@v4.0.0
+        with:
+          repo: terraform-docs/terraform-docs
+          tag: latest
+
+      - name: terraform-docs is up to date
+        id: tf-docs
+        working-directory: ${{inputs.terraform_directory}}
+        run: |
+          # The block between the markers, without its table separator rows,
+          # the only part that differs between 0.20 and 0.25. Every other byte is
+          # compared as is: squeezing spaces would also hide a change inside a
+          # default or a description ("a  b" against "a b").
+          normalize() {
+            sed -n '/<!-- BEGIN_TF_DOCS -->/,/<!-- END_TF_DOCS -->/p' "$1" \
+              | grep -v -E '^\|[[:space:]:|-]+\|$'
+          }
+          terraform-docs --version
+          committed="$(mktemp)"
+          cp README.md "$committed"
+          terraform-docs -c .terraform-docs.yml .
+          if ! diff -u <(normalize "$committed") <(normalize README.md); then
+            echo "::error file=README.md::The terraform-docs block is out of date: run pre-commit (or terraform-docs -c .terraform-docs.yml .) and commit README.md."
+            exit 1
+          fi
