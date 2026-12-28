@@ -51,7 +51,7 @@ jobs:
 
   # A published version can never be changed or removed, so only validated code
   # gets there. Running this again is safe: the registry accepts the same
-  # content once more, and refuses anything else.
+  # content once more, and the first step stops a run that is out of date.
   publish:
     needs: validate
     runs-on: ubuntu-latest
@@ -59,6 +59,23 @@ jobs:
       contents: read # to check out the code
       id-token: write # to log in to the registry
     steps:
+      # A re-run still carries the original event. Since then, the release may
+      # have been withdrawn, or published again on another commit. This run would
+      # then take the version for good. promote_release checks the same, but
+      # "Re-run failed jobs" doesn't run that again.
+      - name: Check that this is still the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          full=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '(.draft or .prerelease) | not')
+          released=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)
+          if [[ $full != true || $released != "$SHA" ]]; then
+            echo "::error::$TAG is no longer a full release on $SHA, so this run doesn't publish it."
+            exit 1
+          fi
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
