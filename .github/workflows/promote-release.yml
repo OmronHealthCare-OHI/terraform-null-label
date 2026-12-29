@@ -73,7 +73,15 @@ jobs:
               echo "$moving moves to $TAG"
               refs+=("$SHA:refs/tags/$moving")
             else
-              echo "$moving stays at $newest"
+              # Where the tag points, not only who owns it: the newest version's own
+              # run may have failed, or been replaced while it waited.
+              held=$(git ls-remote origin "refs/tags/$moving" "refs/tags/$moving^{}" | tail -n 1 | cut -f 1)
+              owner=$(git ls-remote origin "refs/tags/$newest" "refs/tags/$newest^{}" | tail -n 1 | cut -f 1)
+              if [[ -n $held && $held == "$owner" ]]; then
+                echo "$moving stays at $newest"
+              else
+                echo "::warning::$moving belongs to $newest but points at ${held:-no commit}. Re-run the Release job of $newest, unless it is still waiting."
+              fi
             fi
           done
           if [[ ${#refs[@]} -gt 0 ]]; then git push --force --atomic origin "${refs[@]}"; fi
