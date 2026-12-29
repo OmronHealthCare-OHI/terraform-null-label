@@ -158,6 +158,20 @@ label.
 context = merge(module.label.context, { stage = null })
 ```
 
-**Tags for everything in the configuration.** Set `default_tags` in the AWS
-provider to `module.label.tags`, and still give each resource the tags of its own
-label. Otherwise its `Name` is the name of the whole configuration.
+**Tags for everything in the configuration.** `default_tags` in the AWS provider can
+be `module.label.tags`. Still give each resource the tags of its own label.
+Otherwise its `Name` is the name of the whole configuration.
+
+A resource can change a default tag, but can't leave it out. A resource without a
+stage, as above, would get the `Stage` of the whole configuration again. The same
+goes for an owner or a stack name that its label leaves out. If the configuration
+has such a resource, only put tags in `default_tags` that every resource must have:
+
+```hcl
+default_tags {
+  tags = {
+    for key, value in module.label.tags : key => value
+    if !contains(["Name", "Stage", "ohi:stack-name", "ohi:owner"], key)
+  }
+}
+```
