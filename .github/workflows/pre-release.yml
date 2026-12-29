@@ -11,6 +11,9 @@ concurrency:
 jobs:
   validate:
     uses: ./.github/workflows/validate.yml
+    permissions:
+      contents: read # to check out the code
+      checks: write # to publish the test results
     secrets:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
