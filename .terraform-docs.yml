@@ -25,8 +25,8 @@ settings:
   indent: 3
   # The Providers table shows the required_providers version constraint, the
   # module's interface, not the version in .terraform.lock.hcl: callers use
-  # their own lock file. Dependabot bumps only the lock file, so reading it
-  # left the README stale after every provider bump.
+  # their own lock file. A Dependabot bump within the constraint changes only
+  # the lock file, so reading it would leave the README stale after each one.
   lockfile: false
   read-comments: true
   required: true
