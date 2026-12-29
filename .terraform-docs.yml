@@ -1,6 +1,7 @@
 formatter: markdown
 
-version: ">= 0.20.0"
+# From 0.22 on, the tables keep the same layout. Older versions rewrite them.
+version: ">= 0.22.0"
 
 output:
   file: "README.md"
