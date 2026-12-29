@@ -11,15 +11,6 @@ on:
       # so a release candidate must never move 1, 1.x or latest.
       - released
 
-# Promotions queue rather than cancel: a cancelled run leaves the tags it
-# should have moved behind. GitHub keeps only the newest *pending* run per
-# group, so a third release published while one runs and one waits still
-# replaces the waiting one. Re-run that one: it only moves what it should, and
-# publishes its own version.
-concurrency:
-  group: ci-release
-  cancel-in-progress: false
-
 # A called workflow cannot hold more than the caller grants, so each job below
 # passes down exactly what the workflow it calls needs.
 permissions: {}
@@ -29,9 +20,7 @@ jobs:
     uses: ./.github/workflows/validate.yml
     permissions:
       contents: read # to check out the code
-      issues: read # the rest is for publishing the test results
-      checks: write
-      pull-requests: write
+      checks: write # to publish the test results
     with:
       # The commit promote_release moves the tags to, not the tag's name, which
       # can be moved in between.
@@ -41,6 +30,14 @@ jobs:
 
   promote_release:
     needs: validate
+    # Promotions queue rather than cancel: a cancelled one leaves the tags it
+    # should have moved behind. GitHub keeps only the newest *pending* one per
+    # group, so a third release published while one runs and one waits still
+    # replaces the waiting one. Re-run that one: it only moves what it should.
+    # Not for the whole workflow, because every version must be published.
+    concurrency:
+      group: ci-release
+      cancel-in-progress: false
     uses: ./.github/workflows/promote-release.yml
     permissions:
       contents: write # to push the moving major/minor/latest tags
@@ -50,8 +47,8 @@ jobs:
       sha: ${{ github.sha }}
 
   # A published version can never be changed or removed, so only validated code
-  # gets there. Running this again is safe: the registry accepts the same
-  # content once more, and the first step stops a run that is out of date.
+  # gets there. Running this again is safe: the action stops when this is no
+  # longer the release, and the registry accepts the same content once more.
   publish:
     needs: validate
     runs-on: ubuntu-latest
@@ -59,24 +56,7 @@ jobs:
       contents: read # to check out the code
       id-token: write # to log in to the registry
     steps:
-      # A re-run still carries the original event. Since then, the release may
-      # have been withdrawn, or published again on another commit. This run would
-      # then take the version for good. promote_release checks the same, but
-      # "Re-run failed jobs" doesn't run that again.
-      - name: Check that this is still the release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-          SHA: ${{ github.sha }}
-        run: |
-          full=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '(.draft or .prerelease) | not')
-          released=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)
-          if [[ $full != true || $released != "$SHA" ]]; then
-            echo "::error::$TAG is no longer a full release on $SHA, so this run doesn't publish it."
-            exit 1
-          fi
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false

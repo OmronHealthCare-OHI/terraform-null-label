@@ -31,11 +31,9 @@ jobs:
           - terraform_version: "latest"
             primary: true
 
-    permissions:
-      contents: read # for actions/checkout to fetch code
-      issues: read # for publish-unit-test-result-action to read issues
-      checks: write # for publish-unit-test-result-action to create checks
-      pull-requests: write # for publish-unit-test-result-action to comment on PRs
+    # No permissions here, so this job gets what its caller grants: contents: read
+    # and checks: write, and for the comment on a pull request also issues: read
+    # and pull-requests: write.
 
     steps:
       - name: Checkout Repository
