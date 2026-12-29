@@ -1,0 +1,4 @@
+# Who uses the module doesn't need these. They are left out of what we publish to
+# the Terraform registry, and of GitHub's source archives. A clone still has them.
+/.github export-ignore
+/tests export-ignore
